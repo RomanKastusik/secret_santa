@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+psycopg[binary]
+alembic
+pydantic-settings
+PyJWT==1.7.1
+bcrypt==4.0.1
+redis
