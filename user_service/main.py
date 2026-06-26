@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import sys
 
 if sys.platform == "win32":
@@ -31,6 +32,15 @@ async def lifespan(app: FastAPI):
     logger.info("Starting User Service...")
     await init_db()
     await redis_db.connect()
+
+    # Auto-create superadmin on first startup
+    if os.getenv("AUTO_CREATE_SUPERADMIN", "").lower() == "true":
+        try:
+            from init_db_superadmin import create_superadmin
+            await create_superadmin()
+        except Exception as e:
+            logger.warning(f"Superadmin creation failed (non-critical): {e}")
+
     logger.info(f"User Service ready on port {settings.PORT}")
     yield
     await redis_db.disconnect()

@@ -83,6 +83,16 @@ class EventService:
         update_data = data.model_dump(exclude_unset=True)
         if not update_data:
             raise ValueError("No data")
+        # Cross-field date validation
+        new_start = update_data.get("start_date", event.start_date)
+        new_end = update_data.get("end_date", event.end_date)
+        new_deadline = update_data.get("registr_deadline", event.registr_deadline)
+        if new_end <= new_start:
+            raise ValueError("end_date must be after start_date")
+        if new_deadline > new_start:
+            raise ValueError("registr_deadline must be before or equal to start_date")
+        if data.min_price is not None and data.max_price is not None and data.min_price > data.max_price:
+            raise ValueError("min_price cannot be greater than max_price")
         updated = await self.event_repo.update(event_id, **update_data)
         return EventResponse.model_validate(updated)
 

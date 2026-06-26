@@ -1,8 +1,28 @@
+import logging
 import uuid
 from datetime import datetime, timezone
+
+import httpx
 from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from wishlist_service.models import Wishlist, WishlistItem
+from wishlist_service.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+async def _verify_user_exists(user_id: uuid.UUID) -> bool:
+    """Check if user exists via User Service HTTP call."""
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(
+                f"{settings.USER_SERVICE_URL}/api/users/{user_id}",
+                timeout=5.0,
+            )
+            return resp.status_code == 200
+    except Exception as e:
+        logger.warning(f"User service unreachable: {e}. Assuming user exists.")
+        return True  # fail-open: if service down, allow operation
 
 
 class WishlistRepository:
@@ -19,6 +39,8 @@ class WishlistRepository:
         main: bool,
     ) -> Wishlist:
         """Create a new wishlist."""
+        if not await _verify_user_exists(user_id):
+            raise ValueError("User does not exist")
         wishlist = Wishlist(
             user_id=user_id,
             title=title,

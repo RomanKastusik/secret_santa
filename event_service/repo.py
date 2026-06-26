@@ -1,8 +1,27 @@
+import logging
 import uuid
 from datetime import datetime, timezone
+import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from event_service.models import Event, EventParticipant, EventStatus
+from event_service.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+async def _verify_user_exists(user_id: uuid.UUID) -> bool:
+    """Check if user exists via User Service HTTP call."""
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(
+                f"{settings.USER_SERVICE_URL}/api/users/{user_id}",
+                timeout=5.0,
+            )
+            return resp.status_code == 200
+    except Exception as e:
+        logger.warning(f"User service unreachable: {e}. Assuming user exists.")
+        return True  # fail-open: if service down, allow operation
 
 
 class EventRepository:
@@ -28,12 +47,12 @@ class EventRepository:
         return list(result.scalars().all())
 
     async def get_all_active(self):
-        stmt = select(Event).where(Event.status.in_([EventStatus.CREATED, EventStatus.ACTIVE]), Event.deleted_at.is_(None)).order_by(Event.created_at.desc())
+        stmt = select(Event).where(Event.status.in_([EventStatus.CREATED, EventStatus.ACTIVE]), Event.deleted_at.is_(None)).order_by(Event.start_date.asc())
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def get_all_past(self):
-        stmt = select(Event).where(Event.status.in_([EventStatus.COMPLETED, EventStatus.ARCHIVED]), Event.deleted_at.is_(None)).order_by(Event.created_at.desc())
+        stmt = select(Event).where(Event.status.in_([EventStatus.COMPLETED, EventStatus.ARCHIVED]), Event.deleted_at.is_(None)).order_by(Event.end_date.desc())
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -55,6 +74,8 @@ class EventParticipantRepository:
         self.session = session
 
     async def create(self, event_id, santa_id, recipient_id=None, wishlist_id=None):
+        if not await _verify_user_exists(santa_id):
+            raise ValueError("User does not exist")
         p = EventParticipant(event_id=event_id, santa_id=santa_id, recipient_id=recipient_id, wishlist_id=wishlist_id)
         self.session.add(p)
         await self.session.flush()
