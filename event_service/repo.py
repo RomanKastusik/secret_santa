@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 async def _verify_user_exists(user_id: uuid.UUID) -> bool:
-    """Check if user exists via User Service HTTP call."""
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(
@@ -21,7 +20,7 @@ async def _verify_user_exists(user_id: uuid.UUID) -> bool:
             return resp.status_code == 200
     except Exception as e:
         logger.warning(f"User service unreachable: {e}. Assuming user exists.")
-        return True  # fail-open: if service down, allow operation
+        return True
 
 
 class EventRepository:

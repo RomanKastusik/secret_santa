@@ -12,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 async def _verify_user_exists(user_id: uuid.UUID) -> bool:
-    """Check if user exists via User Service HTTP call."""
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(
@@ -22,12 +21,10 @@ async def _verify_user_exists(user_id: uuid.UUID) -> bool:
             return resp.status_code == 200
     except Exception as e:
         logger.warning(f"User service unreachable: {e}. Assuming user exists.")
-        return True  # fail-open: if service down, allow operation
+        return True
 
 
 class WishlistRepository:
-    """Database operations for wishlists table."""
-
     def __init__(self, session: AsyncSession):
         self.session = session
 
@@ -38,7 +35,6 @@ class WishlistRepository:
         description: str | None,
         main: bool,
     ) -> Wishlist:
-        """Create a new wishlist."""
         if not await _verify_user_exists(user_id):
             raise ValueError("User does not exist")
         wishlist = Wishlist(
@@ -52,7 +48,6 @@ class WishlistRepository:
         return wishlist
 
     async def get_by_id(self, wishlist_id: uuid.UUID) -> Wishlist | None:
-        """Get wishlist by ID (excluding soft-deleted)."""
         stmt = select(Wishlist).where(
             Wishlist.id == wishlist_id,
             Wishlist.deleted_at.is_(None),
@@ -61,7 +56,6 @@ class WishlistRepository:
         return result.scalar_one_or_none()
 
     async def get_by_user(self, user_id: uuid.UUID) -> list[Wishlist]:
-        """Get all wishlists for a user (excluding soft-deleted)."""
         stmt = (
             select(Wishlist)
             .where(
@@ -74,7 +68,6 @@ class WishlistRepository:
         return list(result.scalars().all())
 
     async def update(self, wishlist_id: uuid.UUID, **kwargs) -> Wishlist | None:
-        """Update a wishlist (excluding soft-deleted)."""
         kwargs["updated_at"] = datetime.now(timezone.utc)
         stmt = (
             update(Wishlist)
@@ -90,7 +83,6 @@ class WishlistRepository:
         return result.scalar_one_or_none()
 
     async def soft_delete(self, wishlist_id: uuid.UUID) -> None:
-        """Soft-delete a wishlist."""
         stmt = (
             update(Wishlist)
             .where(
@@ -103,7 +95,6 @@ class WishlistRepository:
         await self.session.flush()
 
     async def clear_main(self, user_id: uuid.UUID) -> None:
-        """Set main=False for all user's wishlists."""
         stmt = (
             update(Wishlist)
             .where(
@@ -118,8 +109,6 @@ class WishlistRepository:
 
 
 class WishlistItemRepository:
-    """Database operations for items table."""
-
     def __init__(self, session: AsyncSession):
         self.session = session
 
@@ -131,7 +120,6 @@ class WishlistItemRepository:
         description: str | None,
         price: float | None,
     ) -> WishlistItem:
-        """Create a new item."""
         item = WishlistItem(
             wishlist_id=wishlist_id,
             title=title,
@@ -144,7 +132,6 @@ class WishlistItemRepository:
         return item
 
     async def get_by_id(self, item_id: uuid.UUID) -> WishlistItem | None:
-        """Get item by ID (excluding soft-deleted)."""
         stmt = select(WishlistItem).where(
             WishlistItem.id == item_id,
             WishlistItem.deleted_at.is_(None),
@@ -153,7 +140,6 @@ class WishlistItemRepository:
         return result.scalar_one_or_none()
 
     async def get_by_wishlist(self, wishlist_id: uuid.UUID) -> list[WishlistItem]:
-        """Get all items for a wishlist (excluding soft-deleted)."""
         stmt = (
             select(WishlistItem)
             .where(
@@ -169,7 +155,6 @@ class WishlistItemRepository:
         self,
         wishlist_ids: list[uuid.UUID],
     ) -> dict[uuid.UUID, list[WishlistItem]]:
-        """Get items for multiple wishlists, grouped by wishlist_id."""
         stmt = (
             select(WishlistItem)
             .where(
@@ -185,7 +170,6 @@ class WishlistItemRepository:
         return grouped
 
     async def count_by_wishlist(self, wishlist_id: uuid.UUID) -> int:
-        """Count items in a wishlist (excluding soft-deleted)."""
         stmt = (
             select(func.count())
             .where(
@@ -197,7 +181,6 @@ class WishlistItemRepository:
         return result.scalar_one() or 0
 
     async def update(self, item_id: uuid.UUID, **kwargs) -> WishlistItem | None:
-        """Update an item (excluding soft-deleted)."""
         kwargs["updated_at"] = datetime.now(timezone.utc)
         stmt = (
             update(WishlistItem)
@@ -213,7 +196,6 @@ class WishlistItemRepository:
         return result.scalar_one_or_none()
 
     async def soft_delete(self, item_id: uuid.UUID) -> None:
-        """Soft-delete an item."""
         stmt = (
             update(WishlistItem)
             .where(

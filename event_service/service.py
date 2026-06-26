@@ -23,7 +23,6 @@ class EventService:
 
     async def _verify_wishlist_ownership(self, wishlist_id, user_id, user_access_token: str | None = None):
         if not user_access_token:
-            # No token provided — cannot verify
             return False
         try:
             async with httpx.AsyncClient() as client:
@@ -83,7 +82,6 @@ class EventService:
         update_data = data.model_dump(exclude_unset=True)
         if not update_data:
             raise ValueError("No data")
-        # Cross-field date validation
         new_start = update_data.get("start_date", event.start_date)
         new_end = update_data.get("end_date", event.end_date)
         new_deadline = update_data.get("registr_deadline", event.registr_deadline)
