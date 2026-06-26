@@ -1,0 +1,86 @@
+import asyncio
+import logging
+import sys
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from event_service.config import settings
+from event_service.database import init_events_db
+
+# ── Logging ──────────────────────────────────────────────────────
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+# ── Lifespan ─────────────────────────────────────────────────────
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup and shutdown events."""
+    logger.info("Starting Events Service...")
+    await init_events_db()
+    logger.info(f"Events Service ready on port {settings.PORT}")
+    yield
+    logger.info("Events Service shutting down...")
+
+
+# ── App ──────────────────────────────────────────────────────────
+
+app = FastAPI(
+    title="Events Service",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ── Global Exception Handler ─────────────────────────────────────
+
+
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Catch-all handler for unhandled exceptions — returns detail, not 500."""
+    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": f"Internal server error: {exc}"},
+    )
+
+
+# ── Router ───────────────────────────────────────────────────────
+
+from event_service.endpoints import router
+
+app.include_router(router)
+
+
+# ── Entry Point ──────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "event_service.main:app",
+        host="0.0.0.0",
+        port=settings.PORT,
+        reload=True,
+    )

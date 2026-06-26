@@ -23,7 +23,9 @@ services:
     container_name: santa-redis
     command: redis-server --requirepass santa_redis_pass
     ports:
-      - "6379:6379"
+      - "16379:6379"
+    volumes:
+      - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "santa_redis_pass", "ping"]
       interval: 5s
@@ -32,3 +34,4 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
