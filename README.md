@@ -85,29 +85,69 @@ endpoint → service → repository → model
 | `db_events` | Event Service | `events`, `event_participants` |
 
 ## Запуск
+## Запуск
 
-### 1. Инфраструктура
+### Вариант 1: Docker (рекомендуемый)
 
-PostgreSQL локально (без Docker). БД уже созданы.
+Требуется только **Docker** и **Docker Compose** — ничего устанавливать не нужно.
 
-### 2. Переменные окружения (.env)
+```bash
+# Клонируйте репозиторий
+git clone https://github.com/RomanKastusik/secret_santa.git
+cd secret_santa
 
-```env
-
+# Запустите всё (PostgreSQL + Redis + приложение)
+docker compose up --build
 ```
 
-Остальные настройки загружаются из дефолтов в `config.py` каждого сервиса.
+Первый запуск создаст все необходимые базы данных (`db_user`, `db_wishlists`, `db_events`) автоматически.
 
-### 3. Установка зависимостей
+Swagger доступен после запуска:
+- User Service: `http://localhost:8001/docs`
+- Wishlist Service: `http://localhost:8002/docs`
+- Events Service: `http://localhost:8003/docs`
+
+Остановка: `Ctrl+C` или `docker compose down`
+
+### Вариант 2: Локальный (без Docker)
+
+Требуется **Python 3.11+**, **PostgreSQL** (локальный), **Redis** (локальный).
+
+#### 1. Инфраструктура
+
+PostgreSQL локально. Создайте базы:
+```sql
+CREATE DATABASE db_user;
+CREATE DATABASE db_wishlists;
+CREATE DATABASE db_events;
+```
+
+#### 2. Переменные окружения (.env)
+
+```env
+DATABASE_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@localhost:5432/db_user
+DATABASE_WISHLISTS_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@localhost:5432/db_wishlists
+DATABASE_EVENTS_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@localhost:5432/db_events
+REDIS_URL=redis://:santa_redis_pass@localhost:6379/0
+SECRET_KEY=db1866...c97e
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=7
+SUPERADMIN_PHONE=+375****7304
+SUPERADMIN_PASSWORD=admin123
+```
+
+#### 3. Установка зависимостей
 
 ```bash
 cd <путь-к-проекту>
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate   # Windows
+# source .venv/bin/activate  # Linux/Mac
 pip install -r requirements.txt
 ```
 
-### 4. Запуск
+#### 4. Запуск
 
 ```bash
 # Все сервисы одним процессом

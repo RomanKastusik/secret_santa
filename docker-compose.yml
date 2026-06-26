@@ -12,6 +12,7 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U santa_admin"]
       interval: 5s
@@ -31,6 +32,32 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  santa-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: santa-app
+    depends_on:
+      santa-postgres:
+        condition: service_healthy
+      santa-redis:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+      - "8002:8002"
+      - "8003:8003"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@santa-postgres:5432/db_user
+      - DATABASE_WISHLISTS_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@santa-postgres:5432/db_wishlists
+      - DATABASE_EVENTS_URL=postgresql+asyncpg://santa_admin:santa_secret_2026@santa-postgres:5432/db_events
+      - REDIS_URL=redis://:santa_redis_pass@santa-redis:6379/0
+      - SECRET_KEY=db1866e610c0eec2845cb8280a7c21e2b1399f31f9a90c48033023facb830435
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+      - SUPERADMIN_PHONE=+375336567304
+      - SUPERADMIN_PASSWORD=admin123
 
 volumes:
   pgdata:
